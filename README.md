@@ -92,6 +92,8 @@ in the paper's own tables, with no access to any implementation or dataset.
   title  = {Harvesting isTrusted: Empirical Evidence that Behavioral Bot
             Mitigation is Bypassable at the Browser Trust Boundary},
   year   = {2026},
+  doi    = {10.13140/RG.2.2.12519.89768},
+  url    = {https://doi.org/10.13140/RG.2.2.12519.89768},
   note   = {Security research preprint}
 }
 ```
