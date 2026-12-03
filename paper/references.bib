@@ -1,0 +1,262 @@
+% ============================================================
+% References for "Harvesting isTrusted"
+% ============================================================
+
+% ---------- Standards & specifications ----------
+
+@techreport{W3C_UIEvents,
+  author       = {{W3C}},
+  title        = {{UI Events Specification}},
+  institution  = {World Wide Web Consortium},
+  year         = {2022},
+  type         = {W3C Recommendation},
+  url          = {https://www.w3.org/TR/uievents/},
+  note         = {Section 2.2 defines \texttt{isTrusted} for trusted events. Accessed 2026-05-05}
+}
+
+@techreport{WebIDL,
+  author       = {{W3C}},
+  title        = {{Web IDL Standard}},
+  institution  = {World Wide Web Consortium / WHATWG},
+  year         = {2024},
+  type         = {Living Standard},
+  url          = {https://webidl.spec.whatwg.org/},
+  note         = {Internal slots, \texttt{[[Get]]} and \texttt{[[Set]]} semantics. Accessed 2026-05-05}
+}
+
+@techreport{WebAuthn,
+  author       = {{W3C}},
+  title        = {{Web Authentication: An API for Accessing Public Key Credentials,
+                   Level 3}},
+  institution  = {World Wide Web Consortium},
+  year         = {2024},
+  type         = {W3C Working Draft},
+  url          = {https://www.w3.org/TR/webauthn-3/},
+  note         = {Accessed 2026-05-05}
+}
+
+@techreport{RPKI,
+  author       = {Lepinski, M. and Kent, S.},
+  title        = {{An Infrastructure to Support Secure Internet Routing}},
+  institution  = {Internet Engineering Task Force},
+  year         = {2012},
+  type         = {RFC},
+  number       = {6480},
+  doi          = {10.17487/RFC6480},
+  url          = {https://www.rfc-editor.org/rfc/rfc6480}
+}
+
+@misc{CDPProtocol,
+  author       = {{Chromium Project}},
+  title        = {{Chrome DevTools Protocol --- \texttt{Input.dispatchKeyEvent},
+                   \texttt{Input.dispatchMouseEvent}}},
+  year         = {2024},
+  howpublished = {\url{https://chromedevtools.github.io/devtools-protocol/}},
+  note         = {Accessed 2026-05-05}
+}
+
+@misc{AppleSecureInput,
+  author       = {{Apple Inc.}},
+  title        = {{Secure Input on macOS --- HID and Event Tap restrictions}},
+  year         = {2023},
+  howpublished = {\url{https://support.apple.com/guide/security/}},
+  note         = {Accessed 2026-05-05}
+}
+
+% ---------- Statistics ----------
+
+@article{Wilson1927,
+  author    = {Wilson, Edwin B.},
+  title     = {{Probable Inference, the Law of Succession, and Statistical Inference}},
+  journal   = {Journal of the American Statistical Association},
+  volume    = {22},
+  number    = {158},
+  pages     = {209--212},
+  year      = {1927},
+  publisher = {Taylor \& Francis},
+  doi       = {10.1080/01621459.1927.10502953}
+}
+
+@article{Fitts1954,
+  author    = {Fitts, Paul M.},
+  title     = {The information capacity of the human motor system in
+               controlling the amplitude of movement},
+  journal   = {Journal of Experimental Psychology},
+  volume    = {47},
+  number    = {6},
+  pages     = {381--391},
+  year      = {1954},
+  publisher = {American Psychological Association},
+  doi       = {10.1037/h0055392}
+}
+
+% ---------- CAPTCHA bypass & automation ----------
+
+@inproceedings{Sivakorn2016,
+  author    = {Sivakorn, Suphannee and Polakis, Iasonas and Keromytis,
+               Angelos D.},
+  title     = {{I am Robot: (Deep) Learning to Break Semantic Image CAPTCHAs}},
+  booktitle = {Proceedings of the 1st IEEE European Symposium on Security
+               and Privacy (EuroS\&P)},
+  year      = {2016},
+  pages     = {388--403},
+  publisher = {IEEE},
+  doi       = {10.1109/EuroSP.2016.37}
+}
+
+@inproceedings{Bock2017,
+  author    = {Bock, Kevin and Patel, Daven and Hughey, George and Levin, Dave},
+  title     = {{unCaptcha: A Low-Resource Defeat of reCaptcha's Audio
+                Challenge}},
+  booktitle = {Proceedings of the 11th USENIX Workshop on Offensive
+               Technologies (WOOT)},
+  year      = {2017},
+  publisher = {USENIX Association}
+}
+
+@inproceedings{Hossen2020,
+  author    = {Hossen, Md Imran and Tu, Yazhou and Rabby, Md Fazle and
+               Islam, Md Nazmul and Cao, Hui and Hei, Xiali},
+  title     = {{An Object Detection based Solver for Google's Image
+                reCAPTCHA v2}},
+  booktitle = {Proceedings of the 23rd International Symposium on Research
+               in Attacks, Intrusions and Defenses (RAID)},
+  year      = {2020},
+  pages     = {269--284},
+  publisher = {USENIX Association}
+}
+
+% ---------- Browser fingerprinting ----------
+
+@inproceedings{Jonker2019,
+  author    = {Jonker, Hugo and Krumnow, Benjamin and Vlot, Gabry},
+  title     = {{Fingerprint Surface-Based Detection of Web Bot Detectors}},
+  booktitle = {Proceedings of the 24th European Symposium on Research in
+               Computer Security (ESORICS)},
+  year      = {2019},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {11736},
+  pages     = {586--605},
+  publisher = {Springer},
+  doi       = {10.1007/978-3-030-29962-0_28}
+}
+
+@inproceedings{Vastel2018,
+  author    = {Vastel, Antoine and Laperdrix, Pierre and Rudametkin, Walter
+               and Rouvoy, Romain},
+  title     = {{FP-Scanner: The Privacy Implications of Browser Fingerprint
+                Inconsistencies}},
+  booktitle = {Proceedings of the 27th USENIX Security Symposium},
+  year      = {2018},
+  pages     = {135--150},
+  publisher = {USENIX Association}
+}
+
+@inproceedings{Iqbal2021,
+  author    = {Iqbal, Umar and Englehardt, Steven and Shafiq, Zubair},
+  title     = {{Fingerprinting the Fingerprinters: Learning to Detect
+                Browser Fingerprinting Behaviors}},
+  booktitle = {Proceedings of the 42nd IEEE Symposium on Security
+               and Privacy (S\&P)},
+  year      = {2021},
+  pages     = {1143--1161},
+  publisher = {IEEE},
+  doi       = {10.1109/SP40001.2021.00017}
+}
+
+% ---------- TLS fingerprinting ----------
+
+@misc{Althouse2020,
+  author       = {Althouse, John and Atkinson, Jeff and Atkins, Josh},
+  title        = {{TLS Fingerprinting with JA3 and JA3S}},
+  howpublished = {Salesforce Engineering Blog},
+  year         = {2019},
+  url          = {https://engineering.salesforce.com/tls-fingerprinting-with-ja3-and-ja3s-247362855967/},
+  note         = {Accessed 2026-05-05}
+}
+
+@misc{JA4,
+  author       = {Althouse, John},
+  title        = {{JA4+ Network Fingerprinting Suite}},
+  year         = {2023},
+  howpublished = {FoxIO LLC, \url{https://github.com/FoxIO-LLC/ja4}},
+  note         = {Accessed 2026-05-05}
+}
+
+% ---------- Automation libraries / stealth tooling ----------
+
+@misc{Playwright,
+  author       = {{Microsoft Corporation}},
+  title        = {{Playwright: Reliable end-to-end testing for modern web apps}},
+  year         = {2023},
+  howpublished = {\url{https://playwright.dev}},
+  note         = {Accessed 2026-05-05}
+}
+
+@misc{Puppeteer,
+  author       = {{Chrome DevTools maintainers}},
+  title        = {{Puppeteer: A Node.js library which provides a high-level
+                   API to control Chrome via the DevTools Protocol}},
+  year         = {2023},
+  howpublished = {\url{https://pptr.dev}},
+  note         = {Accessed 2026-05-05}
+}
+
+@misc{PlaywrightStealth,
+  author       = {{berstend and contributors}},
+  title        = {{playwright-extra and puppeteer-extra-plugin-stealth}},
+  year         = {2024},
+  howpublished = {\url{https://github.com/berstend/puppeteer-extra}},
+  note         = {Accessed 2026-05-05}
+}
+
+% ---------- Commercial bot-management products ----------
+
+@misc{HCaptcha2024,
+  author       = {{Intuition Machines, Inc.}},
+  title        = {{hCaptcha Enterprise: Behavioral and Risk Signals}},
+  year         = {2024},
+  howpublished = {\url{https://www.hcaptcha.com/}},
+  note         = {Accessed 2026-05-05}
+}
+
+@misc{BehavioralChallengeDocs,
+  author       = {{Vendor (anonymised)}},
+  title        = {{Public documentation of the target behavioural CAPTCHA
+                   product}},
+  year         = {2024},
+  howpublished = {Vendor identity withheld; not disclosed to any party},
+  note         = {Anonymised for release; the vendor is not named and this
+                  reference is not shared (see Availability section)}
+}
+
+@misc{BunnyShield,
+  author       = {{BunnyWay d.o.o.}},
+  title        = {{Bunny Shield --- Edge WAF and Bot Protection}},
+  year         = {2024},
+  howpublished = {\url{https://bunny.net/shield/}},
+  note         = {Accessed 2026-05-05}
+}
+
+% ---------- BGP / routing security ----------
+
+@inproceedings{ARTEMIS,
+  author    = {Sermpezis, Pavlos and Kotronis, Vasileios and Gigis,
+               Petros and Dimitropoulos, Xenofontas and Cicalese, Danilo
+               and King, Alistair and Dainotti, Alberto},
+  title     = {{ARTEMIS: Neutralizing BGP Hijacking Within a Minute}},
+  booktitle = {IEEE/ACM Transactions on Networking},
+  year      = {2018},
+  volume    = {26},
+  number    = {6},
+  pages     = {2471--2486},
+  doi       = {10.1109/TNET.2018.2869798}
+}
+
+@misc{BGPmon,
+  author       = {{Colorado State University / OpenDNS}},
+  title        = {{BGPmon --- BGP Routing Monitor}},
+  year         = {2018},
+  howpublished = {\url{https://bgpmon.net/}},
+  note         = {Accessed 2026-05-05}
+}

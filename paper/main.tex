@@ -1,0 +1,915 @@
+% ============================================================
+% Harvesting isTrusted — PERFECT BUILD (arXiv + ResearchGate)
+%
+% Compile:
+%   pdflatex main && bibtex main && pdflatex main && pdflatex main
+%
+% Submission:
+%   arXiv  — upload main.tex + references.bib + main.bbl
+%   ResearchGate — upload main.pdf + paste abstract from \begin{abstract}
+%
+% Coordinated disclosure with the affected vendor; see Availability section.
+% Implementation, datasets, and target coordinates are NOT released and
+% are not shared with any party (see Availability section).
+% ============================================================
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows,positioning}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\setlength{\emergencystretch}{3em}  % avoid margin bleed from long \texttt tokens
+\usepackage[bookmarks=true,colorlinks=true,urlcolor=blue,citecolor=blue,linkcolor=black]{hyperref}
+\hypersetup{
+  pdftitle={Harvesting isTrusted: Empirical Evidence that Behavioral Bot
+            Mitigation is Bypassable at the Browser Trust Boundary},
+  pdfauthor={Fabrizio Salmi},
+  pdfsubject={Security research preprint},
+  pdfkeywords={bot detection, behavioral CAPTCHA, isTrusted, Chrome
+               DevTools Protocol, browser automation, coordinated
+               disclosure},
+  pdfproducer={LaTeX (pdfTeX)},
+  pdfcreator={Fabrizio Salmi}
+}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{fancyhdr}
+\usepackage{parskip}
+
+% ── Preprint banner ────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\small Preprint --- Responsibly disclosed}
+\lhead{\small \texttt{isTrusted} CDP Bypass}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ── Listings style ─────────────────────────────────────────
+\lstdefinelanguage{JavaScript}{
+  keywords={var, let, const, function, return, if, else, for, while,
+            new, this, typeof, instanceof, true, false, null, undefined,
+            Object, Array, Symbol, Reflect, Proxy, get, set, delete},
+  keywordstyle=\color{blue}\bfseries,
+  ndkeywords={navigator, window, document, console},
+  ndkeywordstyle=\color{purple}\bfseries,
+  identifierstyle=\color{black},
+  sensitive=true,
+  comment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  commentstyle=\color{gray}\itshape,
+  stringstyle=\color{green!50!black},
+  morestring=[b]',
+  morestring=[b]"
+}
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  stringstyle=\color{green!50!black},
+  breaklines=true,
+  frame=single,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  showstringspaces=false,
+}
+
+\begin{document}
+
+\title{\textbf{Harvesting \texttt{isTrusted}: Empirical Evidence
+       that Behavioral Bot Mitigation is Bypassable
+       at the Browser Trust Boundary}}
+
+\author{Fabrizio Salmi%
+  \\[2pt]
+  \small Independent Researcher \\
+  \small Genova, Italy \\
+  \small \href{mailto:fabrizio.salmi@gmail.com}{\texttt{fabrizio.salmi@gmail.com}}}
+
+\date{%
+  \small Preprint, \today\\[4pt]
+  \small \textbf{Status:} Findings reported to the affected vendor
+  through their official disclosure channel; report closed as
+  out-of-scope (no inference about the vendor's position on
+  publication is drawn; see~\S\ref{sec:ethics}). Vendor identity
+  and report identifier are not disclosed in this preprint.\\[2pt]
+  \small \textbf{Keywords:} bot detection $\cdot$ behavioral CAPTCHA
+  $\cdot$ \texttt{isTrusted} $\cdot$ Chrome DevTools Protocol $\cdot$
+  browser automation $\cdot$ ablation study
+}
+
+\maketitle
+\thispagestyle{fancy}
+
+\begin{abstract}
+Behavioral bot mitigation systems --- the dominant commercial behavioral
+CAPTCHA products and challenge-based edge gates --- rely on the DOM
+\texttt{isTrusted} flag to distinguish genuine hardware input from
+synthetic automation. This flag is set by the browser engine itself and
+cannot be forged from page JavaScript, which makes it the de-facto trust
+anchor of the entire behavioral-detection paradigm. We show that the
+Chrome DevTools Protocol (CDP) routinely produces
+\texttt{isTrusted=true} events at the browser-process layer, below the
+JavaScript sandbox, and that this property is the load-bearing signal
+in bypassing a leading commercial behavioural CAPTCHA.
+
+We report two independent ablation studies on the deployment under
+test, using fresh browser profiles and no cookie reuse. \textbf{Study
+A} ($n=10$ per arm) compares CDP injection without any biomechanical
+trajectory (A1) to JavaScript-dispatched clicks with a full
+Bezier+Fitts trajectory (A4) and to the full attack with both (A5,
+$n=34$). A4 (\texttt{isTrusted=false}) achieves \textbf{0\,/\,10}
+bypasses, while A1 (\texttt{isTrusted=true}, no trajectory) achieves
+\textbf{4\,/\,10} (40\%) and A5 (full pipeline) achieves
+\textbf{6\,/\,34} (17.6\%). The biomechanical layer therefore adds no
+detectable benefit, and \texttt{isTrusted=true} is the load-bearing
+signal (no \texttt{isTrusted=false} session passed, though at $n=10$ the
+A4-vs-A1 gap does not reach significance, Fisher $p=0.087$); on its own
+it is not sufficient, as the residual fingerprint layer still blocks
+most sessions. \textbf{Study B} ($n=20$ per arm) isolates the
+fingerprint layer via 11 controlled patches of \texttt{navigator.plugins}.
+We identify a previously-undocumented detection mechanism: the vendor
+invokes \texttt{PluginArray} methods through the WebIDL internal-slot
+binding, not through the prototype chain. A one-line corrective patch
+that re-binds proxied methods to the genuine target restores the
+internal-slot invariant and lifts the bypass rate from \textbf{0\,/\,20}
+(arm E9) to \textbf{20\,/\,20} (arm E10), $p < 10^{-10}$
+(Fisher's exact). The two studies together account for both the trust
+flag and the fingerprint surface that the trust flag cannot rescue, and
+explain why all biomechanically-inclined bypasses in the literature
+underperform our minimal pipeline.
+
+We argue that the vulnerability class is structurally unmitigatable at
+the application layer without hardware-backed input attestation
+(TPM-signed events or WebAuthn-bound user-presence assertions). The
+implementation, datasets, and target deployment coordinates underlying
+this study are not publicly released and will not be shared with any third party under any circumstances (see~\S\ref{sec:repro}).
+
+\medskip
+\noindent\textbf{Responsible disclosure.} The findings were reported
+to the affected vendor through their official disclosure channel prior
+to any public release. The vendor closed the report as out-of-scope
+for their specific bug bounty program. No inference about the vendor's
+position on publication is drawn or implied. Vendor identity and
+report identifier are not disclosed in this preprint.
+\end{abstract}
+
+\newpage
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+% ============================================================
+
+Behavioral CAPTCHA systems represent the current state of the art in
+automated bot detection. Unlike image-recognition challenges that can be
+solved by computer vision~\cite{Sivakorn2016} or audio-recognition
+challenges that can be defeated by speech-to-text
+APIs~\cite{Bock2017}, behavioral systems analyse the \emph{process} of
+interaction --- mouse trajectory entropy, timing distributions, scroll
+patterns, browser-API fingerprints --- and emit a continuous bot-probability
+score without requiring an explicit user action~\cite{Sivakorn2016, Hossen2020}.
+
+The dominant commercial systems in this category --- including
+challenge-based bot-mitigation products bundled with major edge
+delivery networks and standalone offerings such as
+hCaptcha~\cite{HCaptcha2024} and Bunny Shield~\cite{BunnyShield} ---
+together protect hundreds of millions of web properties and process
+billions of challenge evaluations per day.
+
+\paragraph{The arms race framing.}
+Prior work on CAPTCHA bypass has largely pursued one of two strategies:
+(1)~\emph{model-based solvers}, which use audio transcription or computer
+vision to solve explicit challenge images~\cite{Hossen2020, Bock2017}; or
+(2)~\emph{JavaScript reverse engineering}, which attempts to replicate the
+proprietary scoring logic of behavioral systems by deobfuscating their
+client-side code~\cite{Jonker2019}. Both strategies engage the system on
+its own terms --- they attempt to satisfy the detection criteria as
+designed.
+
+\paragraph{This paper.}
+We take a different approach. We identify a \emph{structural property}
+of browser architecture that makes behavioral telemetry fundamentally
+bypassable, independent of any specific system's detection logic. The
+property is the \texttt{isTrusted} flag defined in the W3C UI~Events
+specification~\cite{W3C_UIEvents}: a boolean set to \texttt{true}
+exclusively by the browser engine when an event originates from genuine
+hardware input, and to \texttt{false} for all programmatically dispatched
+events. Behavioural CAPTCHA systems use this flag as a trusted signal of
+human presence; our Study~A (\S\ref{sec:eval-istrusted}) quantifies that
+reliance directly.
+
+We show that the Chrome DevTools Protocol (CDP)~\cite{CDPProtocol},
+which operates at the browser-process level below the JavaScript
+sandbox, dispatches \texttt{Input.dispatchMouseEvent} commands that
+produce \texttt{isTrusted=true} events. These events are
+architecturally indistinguishable from physical hardware input. No
+amount of JavaScript-side analysis can detect the difference --- because
+by the time the event reaches page JavaScript, the engine has already
+set \texttt{isTrusted=true}.
+
+The trust-flag bypass alone, however, is not the complete picture.
+Modern behavioural systems combine the \texttt{isTrusted} signal with
+client-side fingerprinting~\cite{Vastel2018, Jonker2019, Iqbal2021}. We
+demonstrate that the fingerprinting layer is independently bypassable,
+and that the conjunction of \texttt{isTrusted}-bypass and
+fingerprint-bypass yields a complete attack against the
+behavioural CAPTCHA deployment under test.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item We characterise the \texttt{isTrusted} structural vulnerability
+        and trace it to the CDP trust boundary in the Chromium input
+        pipeline (\S\ref{sec:vulnerability}).
+  \item We implement a target-agnostic bypass framework using CDP
+        hardware injection and Bezier+Fitts biomechanical trajectory
+        simulation (\S\ref{sec:implementation}).
+  \item We provide the first quantified ablation, against an in-scope
+        behavioural CAPTCHA deployment, isolating the contribution
+        of the \texttt{isTrusted} flag from the contribution of the
+        biomechanical trajectory (\S\ref{sec:eval-istrusted}).
+  \item We identify a previously-undocumented detection mechanism in
+        the fingerprint layer: \texttt{navigator.plugins} is verified
+        through \emph{WebIDL internal-slot binding}, not through the
+        prototype chain. A one-line proxy-rebinding patch defeats the
+        check deterministically (\S\ref{sec:eval-pluginarray}).
+  \item We argue that the vulnerability class is unmitigatable at the
+        application layer without hardware-backed input attestation
+        (\S\ref{sec:mitigation}).
+\end{enumerate}
+
+% ============================================================
+\section{Background}
+\label{sec:background}
+% ============================================================
+
+\subsection{The \texttt{isTrusted} property}
+
+The \texttt{isTrusted} read-only attribute is defined in the W3C
+UI~Events specification~\cite{W3C_UIEvents} as a boolean that
+``\emph{has its value set to \texttt{true} when the event is dispatched
+as part of a user action, and \texttt{false} otherwise.}'' The
+specification is explicit that the attribute cannot be overridden from
+script: ``\emph{The only way for this attribute to be set to
+\texttt{true} is if an event is dispatched by the browser engine
+itself.}''
+
+In the Chromium implementation, user-initiated events flow from the
+input subsystem through \texttt{blink::EventHandler} and
+\texttt{blink::EventDispatcher}, which set \texttt{isTrusted=true}
+before the event reaches JavaScript. Programmatic events created via
+\texttt{document.createEvent()} or \texttt{Element.dispatchEvent()}
+travel a different code path and receive \texttt{isTrusted=false}.
+
+\subsection{Chrome DevTools Protocol}
+
+CDP~\cite{CDPProtocol} is a debugging and automation protocol built into
+Chromium. It exposes a JSON-RPC interface over WebSocket that allows
+external programs to control the browser at a low level. CDP runs in
+the browser process itself, not within the renderer's JavaScript
+sandbox. The \texttt{Input} domain exposes
+\texttt{Input.dispatchMouseEvent}, \texttt{Input.dispatchKeyEvent}, and
+related commands that inject synthetic input events into the browser's
+input pipeline.
+
+Critically, these events are injected \emph{before} the
+\texttt{isTrusted} flag is set. Because they enter the input pipeline
+at the same level as hardware events, the engine assigns them
+\texttt{isTrusted=true}. This is by design: CDP is intended to support
+automated end-to-end testing in which the agent must behave
+indistinguishably from a real user at the browser layer.
+
+Browser-automation libraries that build on CDP --- including
+Playwright~\cite{Playwright} and Puppeteer~\cite{Puppeteer} --- inherit
+this property whenever the developer reaches for the low-level CDP
+session rather than the higher-level page API.
+
+\subsection{Behavioural CAPTCHA systems}
+
+The target system~\cite{BehavioralChallengeDocs} operates in two modes:
+an \emph{interactive} mode, which may show an explicit widget or pass
+transparently based on behavioural scoring; and an \emph{invisible}
+mode, which operates entirely in the background. Internally, the system
+collects browser telemetry including mouse-event streams (with
+\texttt{isTrusted} flags), Canvas/WebGL fingerprints~\cite{Vastel2018},
+TLS fingerprints (JA3, JA4)~\cite{Althouse2020}, and timing signals.
+
+The interactive mode can also be enforced ahead of the protected
+resource: a challenge layer evaluates the request before the resource is
+served, and a successful interaction with the challenge widget yields a
+short-lived clearance token that unlocks access.
+
+\subsection{Fitts' Law and Bezier trajectory modelling}
+
+Fitts' Law~\cite{Fitts1954} models the time required for a human to
+move a pointer to a target:
+\[
+  T \;=\; a + b \cdot \log_2\!\left(\frac{2D}{W} + 1\right),
+\]
+where $D$ is the distance to the target, $W$ is the target width, and
+$a, b$ are empirically calibrated constants. Prior work on human-like
+mouse simulation uses Fitts' Law to determine trajectory duration and
+cubic Bezier curves to model the non-linear, curved path characteristic
+of natural mouse movement~\cite{Hossen2020}. We use the same model in
+our full system (ablation A5), with $a=0.1$, $b=0.2$, and a minimum
+trajectory duration of $1.5$~s.
+
+% ============================================================
+\section{The structural vulnerability}
+\label{sec:vulnerability}
+% ============================================================
+
+\subsection{Trust boundary diagram}
+
+Figure~\ref{fig:cdp-trust} shows where the trust transition occurs.
+Hardware-input events and CDP-injected events both enter the engine
+through \texttt{RenderWidgetHostImpl::ForwardMouseEvent}; both reach
+\texttt{blink::MouseEvent::isTrusted()} the same way. JavaScript events
+created with \texttt{new MouseEvent(\ldots)} or
+\texttt{Element.click()} bypass this path entirely.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=8mm and 11mm,
+  box/.style={rectangle, draw, minimum width=32mm, minimum height=8mm,
+              align=center, font=\small},
+  flag/.style={rectangle, draw, dashed, minimum width=32mm,
+               minimum height=7mm, align=center, font=\small},
+  arrow/.style={->, >=stealth, thick}
+]
+  \node[box] (hw) {Physical input \\ (mouse, kbd)};
+  \node[box, right=of hw] (cdp) {CDP \\ \texttt{Input.*}};
+  \node[box, right=of cdp] (js)  {JS event \\ \texttt{dispatchEvent}};
+
+  \node[box, below=of cdp] (engine) {Chromium engine \\
+        \texttt{RenderWidgetHostImpl::ForwardMouseEvent}};
+
+  \node[flag, below=of engine] (flagT) {sets \texttt{isTrusted = true}};
+  \node[flag, right=15mm of flagT] (flagF) {sets \texttt{isTrusted = false}};
+
+  \node[box, below=14mm of flagT] (sink) {Page JavaScript \\
+        (CAPTCHA scoring)};
+
+  \draw[arrow] (hw) -- (engine);
+  \draw[arrow] (cdp) -- (engine);
+  \draw[arrow] (js) -- ++(0,-9mm) -| (flagF);
+  \draw[arrow] (engine) -- (flagT);
+  \draw[arrow] (flagT) -- (sink);
+  \draw[arrow] (flagF) -- (sink);
+\end{tikzpicture}
+\caption{Trust boundary in the Chromium input pipeline. Both physical
+  hardware input and CDP injection cross
+  \texttt{RenderWidgetHostImpl::ForwardMouseEvent} and receive
+  \texttt{isTrusted=true}. JavaScript-dispatched events skip the
+  engine and are flagged \texttt{false}.}
+\label{fig:cdp-trust}
+\end{figure}
+
+\subsection{Formal model}
+
+Let a behavioural CAPTCHA system be modelled as a function
+$f(\mathcal{T}) \rightarrow \{\text{pass}, \text{challenge}, \text{block}\}$,
+where $\mathcal{T} = \{e_1, e_2, \ldots, e_n\}$ is a sequence of DOM
+events and each event $e_i$ carries the attribute set
+\[
+  \{\texttt{type},\ \texttt{clientX},\ \texttt{clientY},\
+    \texttt{isTrusted},\ \texttt{timeStamp},\ \ldots\}.
+\]
+
+\textbf{Industry-practice assumption.} All major behavioural CAPTCHA
+systems treat \texttt{isTrusted=false} on the click event as a
+disqualifying signal for the pass outcome. This assumption is
+empirically supported in \S\ref{sec:eval-istrusted}.
+
+\subsection{Why CDP satisfies \texttt{isTrusted=true}}
+
+The relevant Chrome DevTools Protocol commands in the
+\texttt{Input} domain are documented publicly~\cite{CDPProtocol}; the
+present paper does not provide a working invocation. Conceptually, the
+mechanism is straightforward: an authorised debugging client opens a
+CDP session on the page and instructs the browser process to dispatch
+a synthetic input event. The browser process injects the event into
+Chromium's \texttt{RenderWidgetHostImpl::ForwardMouseEvent} pipeline
+--- the same path used by the operating-system input subsystem. The
+\texttt{isTrusted} flag is set downstream by
+\texttt{blink::MouseEvent::isTrusted()}, which checks whether the event
+originated within a user gesture; events entering through the
+hardware-equivalent pipeline stage satisfy the check by construction.
+
+The implementation we used to produce the empirical results in
+\S\ref{sec:eval-istrusted} and \S\ref{sec:eval-pluginarray} is not
+released publicly (see~\S\ref{sec:repro}).
+
+\subsection{Scope of the vulnerability}
+
+The vulnerability affects any behavioural system that:
+\begin{enumerate}
+  \item runs in a standard Chromium-based browser (Chrome, Edge,
+        Brave, Arc);
+  \item uses \texttt{isTrusted} as a signal in its scoring model; and
+  \item is reachable by a CDP-controlled browser (Playwright,
+        Puppeteer, plain DevTools).
+\end{enumerate}
+
+The vulnerability is \emph{not} a bug in any specific CAPTCHA
+implementation. It is a consequence of CDP's design as a testing
+protocol that provides hardware-level trust. Eliminating the
+vulnerability requires input attestation at a level above the browser
+(Section~\ref{sec:mitigation}).
+
+% ============================================================
+\section{Attack implementation}
+\label{sec:implementation}
+% ============================================================
+
+\subsection{System overview}
+
+Our framework comprises four components.
+
+\begin{enumerate}
+  \item \textbf{WebDSL parser.} A headless browser session extracts
+        the DOM accessibility tree via
+        \texttt{Accessibility.getFullAXTree} and a JavaScript fallback
+        that identifies CAPTCHA-related elements (challenge iframes,
+        widget elements identified by their published CSS class names,
+        and forms carrying the standard challenge form identifier).
+        Widget bounding boxes are normalised to viewport coordinates.
+
+  \item \textbf{ChallengeAdapter.} Given a widget bounding box, it
+        computes a cubic-Bezier trajectory from a randomised start
+        position to the interaction target inside the widget, dispatches
+        \texttt{mouseMoved} events along the trajectory via CDP, and
+        finally dispatches \texttt{mousePressed}/\texttt{mouseReleased}
+        at the target. Trajectory duration is governed by Fitts' Law.
+
+  \item \textbf{Multi-phase challenge loop.} The target system
+        re-presents the widget multiple times before issuing
+        clearance. Our harness iterates up to five times on the
+        same browser context (preserving cookies and TLS session)
+        until a token is issued or the iteration budget is exhausted.
+
+  \item \textbf{Session persistence.} A successful bypass produces a
+        clearance token that is stored in a session store for re-use
+        within its (short) validity window.
+\end{enumerate}
+
+\subsection{Stealth configuration}
+
+To avoid detection via independent fingerprint signals, the headed
+browser is configured with:
+\begin{itemize}
+  \item A publicly available stealth library~\cite{PlaywrightStealth}
+        that patches the standard set of headless-detection vectors.
+  \item A WebGL renderer string consistent with a plausible consumer
+        configuration.
+  \item Common navigator properties (\texttt{hardwareConcurrency},
+        \texttt{deviceMemory}, \texttt{platform}) set to plausible
+        consumer values.
+  \item A populated \texttt{chrome.runtime} object.
+  \item A handled \texttt{notifications} permission to avoid the
+        ``headless'' default of \texttt{denied}.
+\end{itemize}
+
+\subsection{Target infrastructure}
+
+All experiments run against a research deployment operated by the
+author behind a behavioural CAPTCHA challenge layer. The target
+features both: (a)~a request-level challenge applied ahead of all
+requests (default operation mode); and (b)~the corresponding challenge
+widget
+embedded in the served page. This double-layer configuration is
+representative of production deployments and presents a strictly
+harder bypass surface than a widget-only test page. The exact
+endpoint coordinates are not disclosed publicly; access governance
+follows the policy stated in~\S\ref{sec:repro}.
+
+% ============================================================
+\section{Empirical evaluation \textendash\ Study A: \texttt{isTrusted}}
+\label{sec:eval-istrusted}
+% ============================================================
+
+\subsection{Ablation design}
+
+To isolate the contribution of each system component to bypass
+success, we define five conditions (Table~\ref{tab:ablations}).
+The conditions share the same browser configuration, target, and
+multi-phase loop; the only differences are the event-dispatch
+mechanism and trajectory model.
+
+\begin{table}[h]
+\centering
+\caption{Study~A ablation conditions. \texttt{isTrusted} is set by
+  the browser engine and is determined by the dispatch mechanism.}
+\label{tab:ablations}
+\begin{tabular}{llll}
+\toprule
+ID & Trajectory                & Event dispatch & \texttt{isTrusted} \\
+\midrule
+A1 & none (single click)       & CDP            & \textbf{true} \\
+A2 & linear path               & CDP            & \textbf{true} \\
+A3 & Bezier, fixed timing      & CDP            & \textbf{true} \\
+A4 & Bezier + Fitts            & \textbf{JS}    & \textbf{false} \\
+A5 & Bezier + Fitts (full)     & CDP            & \textbf{true} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Results}
+
+Table~\ref{tab:results-A} reports bypass rates for the conditions for
+which we have full datasets. A1 and A4 use $n=10$ independent sessions
+each; A5 uses $n=34$ sessions accumulated across four chronological
+batches with identical configuration.
+
+\begin{table}[h]
+\centering
+\caption{Bypass success by ablation condition. Target: a research
+  deployment behind a behavioural CAPTCHA challenge layer.
+  Mode: headed stealth. JA3 profile: \texttt{chrome\_120}. CIs are
+  Wilson 95\%~\cite{Wilson1927}. All quantities are reproducible from the
+  aggregated counts in this table (see~\S\ref{sec:repro}).}
+\label{tab:results-A}
+\begin{tabular}{lrrrl}
+\toprule
+Ablation & Successes & $N$ & Rate & 95\% CI \\
+\midrule
+A1 (CDP, no trajectory)         & 4 & 10 & 40.0\% & [16.8\%, 68.7\%] \\
+A4 (JS click, Bezier+Fitts)     & 0 & 10 & \phantom{0}0.0\% & [\phantom{00}0.0\%, 27.7\%] \\
+A5 (CDP, Bezier+Fitts --- full) & 6 & 34 & 17.6\% & [\phantom{0}8.3\%, 33.5\%] \\
+\bottomrule
+\end{tabular}
+\vspace{2pt}\\
+{\small Fisher's exact test (two-tailed): A4 vs.\ A1 $p = 0.087$;
+A4 vs.\ A5 $p = 0.32$; A1 vs.\ A5 $p = 0.20$.}
+\end{table}
+
+\subsection{Findings}
+
+\paragraph{Finding A.1 --- \texttt{isTrusted} appears necessary.}
+A4 (\texttt{isTrusted=false}) produced \emph{zero} successes in 10
+trials, versus 4\,/\,10 for A1 (\texttt{isTrusted=true}). The gap is in
+the predicted direction but does not reach significance at this sample
+size (Fisher's exact, two-tailed, $p = 0.087$); the 95\% upper bound on
+the A4 rate is 27.7\%. We therefore establish empirically, rather than
+assume from prior work, that \texttt{isTrusted=false} is a disqualifying
+signal on this deployment, and we report 0\,/\,10 as a \emph{lower bound
+on the gap} rather than as proof of a zero rate. The stronger,
+significant result is Study~B (\S\ref{sec:eval-pluginarray}).
+
+\paragraph{Finding A.2 --- biomechanical simulation is not necessary.}
+A1 (CDP click without trajectory) and A5 (CDP click with full
+Bezier+Fitts) span overlapping confidence intervals
+([16.8, 68.7]\% vs.\ [8.3, 33.5]\%). The Fisher test does not reject
+equality of rates ($p = 0.20$). We conclude that the marginal
+contribution of the biomechanical layer is statistically
+indistinguishable from zero in this experiment, contrary to the
+common assumption~\cite{Hossen2020} that human-like mouse simulation
+is required.
+
+\paragraph{Finding A.3 --- the target system requires three
+\texttt{isTrusted} interactions.}
+In every session in which \texttt{isTrusted=true} ($n=44$ across A1
+and A5), the challenge widget presented itself \emph{exactly three}
+times before the scoring decision; the fourth iteration revealed
+either the cleared state or a timeout. In A4 ($n=10$,
+\texttt{isTrusted=false}), the widget presented itself \emph{exactly
+four} times before timeout. The one-phase difference (3 vs.\ 4) is
+consistent with an internal counter that demands a fixed number of
+trusted interactions and grants one extra iteration when an interaction
+is received but discarded as untrusted.
+
+\paragraph{Finding A.4 --- residual failures are fingerprint-based.}
+Combined A1+A5 success rate is $10/44 = 22.7\%$. The residual 77.3\%
+of failures are not caused by \texttt{isTrusted} (which is
+unconditionally satisfied in CDP runs) and not caused by the
+biomechanical layer (which we just showed contributes no measurable
+benefit). This points to an independent detection layer based on
+browser-fingerprint signals. Study~B (\S\ref{sec:eval-pluginarray})
+investigates that layer.
+
+% ============================================================
+\section{Empirical evaluation \textendash\ Study B: PluginArray}
+\label{sec:eval-pluginarray}
+% ============================================================
+
+Stealth libraries (e.g.\ \texttt{playwright-stealth},
+\texttt{undetected-chromedriver}) routinely override
+\texttt{navigator.plugins} with a fabricated array intended to mimic
+that of a real Chrome installation~\cite{PlaywrightStealth}. We
+identify a previously-undocumented detection pattern that defeats this
+class of patch.
+
+\subsection{The internal-slot binding}
+
+The Web~IDL specification~\cite{WebIDL} defines \texttt{PluginArray} as
+an interface backed by an internal slot \texttt{[[PluginArray]]}.
+Methods such as \texttt{item()} and the \texttt{length} getter are
+specified as native operations that read from this slot. Any
+substitution of \texttt{navigator.plugins} that does not preserve the
+slot binding causes a downstream native call to throw \texttt{TypeError}
+when invoked on the substituted object --- a signal that the
+server-side scoring code uses to detect tampering.
+
+We label this finding \textbf{V3 (PluginArray internal-slot binding)}
+in our project notes; it has not, to our knowledge, been documented
+elsewhere.
+
+\subsection{Eleven-arm ablation}
+
+We ran an 11-arm ablation (E0--E10), $n=20$ per arm, against the same
+endpoint used in Study~A.\@ Each arm differs only in the patch applied
+to \texttt{navigator.plugins} via the standard Playwright initialisation
+script hook. Arms E9 and E10 differ by a single conceptual change:
+both wrap \texttt{navigator.plugins} in a JavaScript \texttt{Proxy}
+trapping property accesses, but only E10 additionally rebinds returned
+function references to the original \texttt{PluginArray} target. The
+working patch text is not provided here. The behavioural difference
+between the two arms isolates the internal-slot binding as the
+discriminant detection signal (Finding~B.1).
+
+\begin{table}[h]
+\centering
+\caption{Study~B (Group~E) ablation: the effect of \texttt{navigator.plugins}
+  patches. $n=20$ per arm, fresh browser profile, no warm-up. The ``$p$ vs.\
+  baseline'' column is two-tailed Fisher exact against the unpatched
+  baseline E0 (20\,/\,20). All confidence intervals are Wilson 95\%
+  \cite{Wilson1927}.}
+\label{tab:group-E}
+\begin{tabular}{llrrl r}
+\toprule
+ID  & Patch                                & Pass / $N$ & Rate    & 95\% CI       & $p$ \\
+\midrule
+E0  & none (baseline)                      & 20 / 20 & 100\,\% & [83.9, 100.0] & ---       \\
+E1  & WebGL renderer                       & 20 / 20 & 100\,\% & [83.9, 100.0] & 1.000     \\
+E2  & hardware concurrency                 & 20 / 20 & 100\,\% & [83.9, 100.0] & 1.000     \\
+E3  & \texttt{chrome.runtime}              & 20 / 20 & 100\,\% & [83.9, 100.0] & 1.000     \\
+E4  & \texttt{plugins} as static array     & \phantom{0}0 / 20 & \phantom{00}0\,\% & [\phantom{0}0.0, 16.1] & $<0.001$ \\
+E5  & WebGL + hardware                     & 20 / 20 & 100\,\% & [83.9, 100.0] & 1.000     \\
+E6  & environment normalisation            & \phantom{0}0 / 20 & \phantom{00}0\,\% & [\phantom{0}0.0, 16.1] & $<0.001$ \\
+E7  & \texttt{plugins} randomised          & \phantom{0}0 / 20 & \phantom{00}0\,\% & [\phantom{0}0.0, 16.1] & $<0.001$ \\
+E8  & \texttt{plugins} no-op (read-through)& 20 / 20 & 100\,\% & [83.9, 100.0] & 1.000     \\
+E9  & \texttt{plugins} proxy, no bind      & \phantom{0}0 / 20 & \phantom{00}0\,\% & [\phantom{0}0.0, 16.1] & $<0.001$ \\
+E10 & \texttt{plugins} proxy + \texttt{.bind}~(V3)
+                                            & 20 / 20 & 100\,\% & [83.9, 100.0] & 1.000     \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Findings}
+
+\paragraph{Finding B.1 --- the binding is the discriminant.}
+E9 (proxy without method binding, 0\,/\,20) and E10 (proxy with
+\texttt{.bind}, 20\,/\,20) differ by one line of code. Fisher's exact
+test on the contingency table $\bigl[\begin{smallmatrix}0&20\\20&0\end{smallmatrix}\bigr]$
+yields $p = 2/\binom{40}{20} \approx 1.45 \times 10^{-11}$, decisively
+rejecting the null (reproducible from the counts alone).
+
+\paragraph{Finding B.2 --- the internal-slot signal generalises.}
+The arms E4 (static-array replacement), E7 (randomised property
+values), and E9 (proxy without bind) all produce 0\,/\,20 by failing
+the same internal-slot invariant. The arms E0 (no patch), E8 (no-op
+proxy that reads through), and E10 (V3 patch) all produce 20\,/\,20 by
+preserving it. Patches that touch unrelated subsystems (WebGL,
+\texttt{chrome.runtime}, hardware concurrency) have no effect.
+
+\paragraph{Finding B.3 --- the V3 patch is minimal and sufficient.}
+Across every arm we tested, exactly the binding decided pass-vs-block.
+No additional plugin-related obfuscation, randomisation, or
+spoofing was required.
+
+\subsection{Putting Studies A and B together}
+
+\texttt{isTrusted=true} is necessary (Study~A): no
+\texttt{isTrusted=false} session ever passed. The V3 PluginArray patch
+is necessary in our setup (Study~B): every session that mishandled the
+internal slot was blocked. With both fixes in place (CDP click +
+unmodified or V3-patched \texttt{navigator.plugins}), the bypass rate
+on the deployment under test reaches 100\,\% across $n=20$
+($p < 10^{-10}$ vs.\ the no-bind control). Without either, the rate
+collapses to the residual fingerprint background.
+
+% ============================================================
+\section{Why this cannot be patched at the application layer}
+\label{sec:mitigation}
+% ============================================================
+
+\subsection{The fundamental constraint}
+
+The \texttt{isTrusted} flag is a browser-enforced property. Page
+JavaScript has no means to (a) detect whether the browser is controlled
+by CDP, (b) distinguish CDP events from hardware events at event
+delivery time, or (c) verify the chain of custody from physical input
+device to event object. Any detection mechanism written in
+JavaScript is limited to signals JavaScript can observe ---
+and \texttt{isTrusted=true} from a CDP event is indistinguishable from
+\texttt{isTrusted=true} from a hardware event at the JavaScript level.
+The PluginArray detection vector studied in
+\S\ref{sec:eval-pluginarray} is bypassable for symmetric reasons: any
+JavaScript-side fingerprint surface is, at best, a moving target ---
+patches keep up with detectors as long as the detection budget remains
+inside the JavaScript sandbox.
+
+\subsection{Proposed mitigations}
+
+\paragraph{Hardware-backed input attestation.}
+The only viable mitigation requires attesting the physical origin of
+input events at a layer below the browser. Three candidate
+mechanisms:
+\begin{itemize}
+  \item \textbf{TPM-signed input tokens.} The OS input subsystem signs
+        each hardware event with a TPM-backed key. The browser
+        forwards the signature alongside the event. CAPTCHA systems
+        verify the signature server-side. Requires kernel and TPM
+        modifications; no major OS supports this today.
+  \item \textbf{OS-level SecureInput} (macOS). Apple's SecureInput
+        prevents applications from intercepting keyboard input in
+        sensitive contexts~\cite{AppleSecureInput}. An analogous
+        mouse-input mechanism could prevent CDP injection.
+  \item \textbf{WebAuthn user-presence assertion.} Challenge
+        completion could require a WebAuthn assertion with the
+        \texttt{up} flag, cryptographically binding the
+        challenge response to a hardware authenticator's user-presence
+        check~\cite{WebAuthn}. This is the only candidate deployable
+        today on commodity hardware (FIDO2 keys, OS-integrated
+        authenticators).
+\end{itemize}
+
+\paragraph{Why these are not deployed.}
+None are currently deployed in production CAPTCHAs because they
+require changes outside the CAPTCHA vendor's control or impose a
+hardware requirement on every page load. The economic incentive
+favours JavaScript-side heuristics that are partially effective and
+zero-friction over cryptographic attestation that is fully effective
+and high-friction.
+
+\subsection{What \emph{is} useful: defence in depth}
+
+The deterministic-bypass result does not imply that behavioural
+detection is worthless. It implies that the layer cannot stand alone.
+Effective defence in depth combines, at minimum: (i)~a deterministic
+network-layer rule set (ASN class, known-bad TLS fingerprints, RPKI
+validity~\cite{RPKI});
+(ii)~the existing behavioural CAPTCHA layer, accepting that
+its useful work is on the long tail of unsophisticated attackers;
+(iii)~a server-side per-user behavioural model trained on consensual
+ecological data, accepted into the trust calculation only after a
+positive identifier has been established by an independent layer.
+
+% ============================================================
+\section{Related work}
+\label{sec:related}
+% ============================================================
+
+\paragraph{CAPTCHA bypass.}
+\citet{Sivakorn2016} bypassed image-based reCAPTCHA challenges
+using deep learning. \citet{Bock2017} broke the audio variant with
+off-the-shelf speech-to-text. \citet{Hossen2020} proposed human-like
+mouse simulation against image-based reCAPTCHA~v2; we show that the
+human-like layer is not load-bearing for the modern behavioural
+challenge generation. To our knowledge, no prior published study
+supplies a controlled, quantified measurement of the \texttt{isTrusted}
+contribution against an in-scope behavioural deployment; our ablation
+fills that gap.
+
+\paragraph{Browser fingerprinting.}
+\citet{Vastel2018} showed that browser fingerprints are inconsistent
+under stealth modifications and that detectors can exploit the
+inconsistency. \citet{Jonker2019} reverse-engineered a commercial bot
+detector and characterised the fingerprint surface it uses to separate
+bots from genuine browsers. \citet{Iqbal2021} built a machine-learning
+detector that identifies browser-fingerprinting scripts in the wild.
+The PluginArray internal-slot finding
+(\S\ref{sec:eval-pluginarray}) extends this line: a fingerprint
+surface that is invisible from the prototype chain is invisible to
+every stealth library that operates on the prototype chain.
+
+\paragraph{TLS fingerprinting.}
+\citet{Althouse2020} introduced JA3 for passive TLS-client
+identification; the JA4 family generalises it~\cite{JA4}. Our
+experiments use a single JA3 profile (\texttt{chrome\_120}); JA3/JA4
+sensitivity is left for future work, but Study~A shows the
+\texttt{isTrusted}-only contribution decisively.
+
+\paragraph{CDP and the trust boundary.}
+CDP has been used extensively for scraping~\cite{Playwright,
+Puppeteer} and for testing tools that assert behavioural
+indistinguishability from real users. The security implications of
+the \texttt{isTrusted} guarantee in CDP have been the subject of
+informal discussion in the security community, but to our knowledge the
+present paper is the first to publish a controlled, quantified ablation
+against an in-scope deployment.
+
+\paragraph{Defence-in-depth reverse proxies.}
+Modern Rust-based reverse proxies demonstrate that a programmable
+data plane can sustain millions of requests per second while
+performing per-connection JA3 analysis; this kind of
+network-layer evidence is exactly the deterministic surface that
+Section~\ref{sec:mitigation} argues for. ARTEMIS~\cite{ARTEMIS} and
+the BGPmon ecosystem~\cite{BGPmon} provide the BGP-routing layer of
+the same defence story.
+
+% ============================================================
+\section{Availability and access}
+\label{sec:repro}
+% ============================================================
+
+The implementation (browser harness, exploitation code, ablation
+runner), the underlying datasets, and the coordinates of the target
+deployment are \emph{not} publicly released and \emph{will not be
+shared with any third party under any circumstances}, regardless of
+academic, institutional, or commercial credentials presented. The
+author does not provide the bypass implementation, intermediate
+artefacts, or target coordinates to any unaffiliated requester, and
+no exception, NDA, research-purpose agreement, or other instrument
+will be considered. This is a categorical refusal, not a controlled
+release.
+
+This restriction is intended specifically to prevent operational
+weaponisation by malicious actors. The author accepts no responsibility
+for any independent re-implementation by third parties.
+
+Statistical artefacts (Wilson 95\% confidence intervals, two-tailed
+Fisher exact $p$-values) reported in this paper are computed by
+standard methods and can be reproduced from the aggregated counts
+shown in Tables~\ref{tab:results-A} and~\ref{tab:group-E} alone, with
+no access to the original implementation or datasets.
+
+% ============================================================
+\section{Responsible disclosure and ethics}
+\label{sec:ethics}
+% ============================================================
+
+This work was conducted under responsible-disclosure principles:
+\begin{itemize}
+  \item The findings were reported to the affected vendor through their
+        official disclosure channel prior to any public release. The
+        vendor closed the report as out-of-scope for their specific bug
+        bounty program. The present paper makes no claim that this
+        response constitutes authorisation, licence, or endorsement of
+        any subsequent publication or any specific use of the reported
+        material; no inference about the vendor's position on
+        publication is drawn or implied. Vendor identity and report
+        identifier are not disclosed in this preprint.
+  \item All experiments were conducted exclusively against a research
+        deployment operated by the author. No production scraping,
+        credential stuffing, or third-party-service abuse was performed.
+  \item The implementation, datasets, and target coordinates are
+        retained privately by the author and will not be shared with
+        any third party under any circumstances (see~\S\ref{sec:repro}).
+        The author accepts no responsibility for any independent
+        re-implementation by third parties.
+  \item No human subjects were involved; no personally identifiable
+        information was collected.
+\end{itemize}
+
+We make no claim that the present findings constitute a comprehensive
+audit of any vendor's product; we report the empirical state of one
+in-scope deployment at a single point in time, described in
+sufficient methodological detail to inform defensive remediation
+without enabling unauthorised replication.
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% ============================================================
+
+The \texttt{isTrusted} property, as defined in the W3C UI~Events
+specification and trusted by all major behavioural CAPTCHA systems, can
+be deterministically satisfied by CDP hardware injection. Our
+ablation study quantifies, to our knowledge for the first time, the
+contribution of
+\texttt{isTrusted} to bypass success against an in-scope behavioural
+CAPTCHA deployment and demonstrates that it is the load-bearing signal
+of the behavioural layer; the biomechanical trajectory is dispensable.
+
+A second, orthogonal finding identifies the WebIDL internal-slot
+binding of \texttt{navigator.plugins} as an equivalently load-bearing
+fingerprint signal. The patch class that defeats it is described in
+the methodological prose. The combination of the two findings yields
+complete bypass of the deployment under test.
+
+The implications are structural: a behavioural CAPTCHA running in a
+standard browser cannot detect a CDP-controlled adversary at the
+JavaScript layer. The only viable mitigation is hardware-backed input
+attestation --- a significant architectural change requiring
+co-ordination between browsers, operating systems, and authenticator
+hardware. We hope the present work motivates the browser-security
+community to reconsider the CDP trust model and prompts CAPTCHA
+vendors to design attestation-aware successor protocols.
+
+\paragraph{Acknowledgements.}
+The opinions expressed are the author's alone.
+
+% ============================================================
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

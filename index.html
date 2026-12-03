@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Harvesting isTrusted: Security research preprint</title>
+<meta name="author" content="Fabrizio Salmi">
+<meta name="description" content="Empirical evidence that behavioral bot mitigation is bypassable at the browser trust boundary. Redacted, vendor-anonymised security research preprint. CC BY 4.0.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%233538cd'/><path d='M10 6l12 10-5 1 3.5 7-2.6 1.2L17 19l-4 3.5z' fill='white'/></svg>">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fcfcfd;
+    --surface: #f5f6f8;
+    --text: #15171c;
+    --muted: #596070;
+    --border: #e3e6eb;
+    --accent: #3538cd;
+    --accent-contrast: #ffffff;
+    --accent-weak: #eef0ff;
+    --accent-line: #c7ccf5;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    accent-color: var(--accent);
+    scrollbar-color: var(--border) transparent;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0d11;
+      --surface: #14171d;
+      --text: #e8eaef;
+      --muted: #9aa1af;
+      --border: #242932;
+      --accent: #aab6ff;
+      --accent-contrast: #0b0d11;
+      --accent-weak: #161a2a;
+      --accent-line: #343b63;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--serif);
+    font-size: 1.0625rem;
+    line-height: 1.65;
+  }
+  .wrap { max-width: 44rem; margin: 0 auto; padding: clamp(2rem, 1rem + 5vw, 4.5rem) 1.25rem 5rem; }
+
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+
+  code, .mono { font-family: var(--mono); font-size: 0.92em; }
+
+  .eyebrow {
+    font-family: var(--sans);
+    font-size: 0.72rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--accent); margin: 0 0 1rem;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(1.75rem, 1.2rem + 2.6vw, 2.6rem);
+    line-height: 1.18; letter-spacing: -0.012em;
+    margin: 0 0 1rem; text-wrap: balance;
+  }
+  h1 code { font-size: 0.88em; font-weight: 600; }
+  .byline { font-family: var(--sans); color: var(--muted); margin: 0; font-size: 0.98rem; }
+  .meta {
+    font-family: var(--sans); color: var(--muted); font-size: 0.85rem;
+    margin: 1.4rem 0 0; padding-top: 1.1rem; border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem;
+  }
+  .meta span { white-space: nowrap; }
+  .meta b { color: var(--text); font-weight: 600; }
+  .meta a { color: var(--accent); text-decoration: none; }
+  .meta a:hover { text-decoration: underline; }
+
+  .disclosed {
+    font-family: var(--sans);
+    background: var(--accent-weak);
+    border: 1px solid var(--accent-line);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    margin: 2rem 0;
+    font-size: 0.9rem; line-height: 1.55;
+  }
+  .disclosed strong { display: block; margin-bottom: 0.3rem; letter-spacing: 0.01em; }
+  .disclosed p { margin: 0; color: var(--muted); text-wrap: pretty; }
+
+  .cta { margin: 2.25rem 0 0.4rem; display: flex; flex-wrap: wrap; gap: 0.7rem; }
+  .btn {
+    font-family: var(--sans); font-weight: 600; font-size: 0.98rem;
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    background: var(--accent); color: var(--accent-contrast);
+    padding: 0.72rem 1.3rem; border-radius: 10px; text-decoration: none;
+  }
+  .btn:hover { filter: brightness(1.06); text-decoration: none; }
+  .btn svg { width: 1.05em; height: 1.05em; }
+  .btn.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent-line); }
+  .btn.secondary:hover { background: var(--accent-weak); filter: none; }
+  .cta-note { font-family: var(--sans); font-size: 0.85rem; color: var(--muted); margin: 0.85rem 0 0; text-wrap: pretty; }
+
+  h2 {
+    font-family: var(--sans); font-weight: 650; font-size: 1.12rem;
+    letter-spacing: -0.005em; margin: 2.6rem 0 0.7rem; text-wrap: balance;
+  }
+  p { text-wrap: pretty; }
+  section p { margin: 0.6rem 0; color: var(--text); }
+
+  .studies { display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin: 1.4rem 0 0; }
+  .study {
+    font-family: var(--sans);
+    border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+    padding: 1.1rem 1.15rem;
+  }
+  .study .tag { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .study .stat { font-family: var(--mono); font-size: 1.5rem; font-weight: 600; margin: 0.5rem 0 0.1rem; letter-spacing: -0.02em; }
+  .study .stat .arrow { color: var(--accent); padding: 0 0.15em; }
+  .study .sub { font-size: 0.86rem; color: var(--muted); margin: 0.35rem 0 0; line-height: 1.5; text-wrap: pretty; }
+  .study .p { font-size: 0.82rem; color: var(--muted); margin: 0.5rem 0 0; }
+  .study .p b { font-family: var(--mono); color: var(--text); font-weight: 600; }
+
+  footer {
+    font-family: var(--sans); margin-top: 3.5rem; padding-top: 1.25rem;
+    border-top: 1px solid var(--border); color: var(--muted); font-size: 0.86rem; line-height: 1.7;
+  }
+  footer a { color: var(--muted); text-decoration-color: var(--border); }
+  footer a:hover { color: var(--accent); }
+  footer .sep { margin: 0 0.5rem; opacity: 0.5; }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <p class="eyebrow">Security research preprint</p>
+
+  <h1>Harvesting <code>isTrusted</code>: Empirical Evidence that Behavioral Bot Mitigation is Bypassable at the Browser Trust Boundary</h1>
+
+  <p class="byline">Fabrizio Salmi &middot; Independent security researcher, Genova, Italy</p>
+
+  <p class="meta">
+    <span><b>Preprint</b> 2026</span>
+    <span>14 pages</span>
+    <span>Two ablation studies</span>
+    <span>License <b>CC&nbsp;BY&nbsp;4.0</b></span>
+    <span>DOI <a href="https://doi.org/10.13140/RG.2.2.12519.89768"><b class="mono">10.13140/RG.2.2.12519.89768</b></a></span>
+  </p>
+
+  <div class="disclosed">
+    <strong>Responsibly disclosed.</strong>
+    <p>
+      The findings were reported to the affected vendor through their official
+      disclosure channel prior to any public release; the report was closed as
+      out-of-scope for that specific program. No inference about the vendor's
+      position on publication is drawn or implied. Vendor identity and report
+      identifier are not disclosed.
+    </p>
+  </div>
+
+  <div class="cta">
+    <a class="btn" href="paper/harvesting-istrusted.pdf">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M5 21h14"/></svg>
+      Read the paper (PDF)
+    </a>
+    <a class="btn secondary" href="https://www.researchgate.net/publication/418773196_Harvesting_isTrusted_Empirical_Evidence_that_Behavioral_Bot_Mitigation_is_Bypassable_at_the_Browser_Trust_Boundary">
+      View on ResearchGate
+    </a>
+    <a class="btn secondary" href="https://github.com/fabriziosalmi/harvesting-istrusted">
+      Source
+    </a>
+  </div>
+  <p class="cta-note">
+    The full coordinated-disclosure record and the reproducible statistical
+    methodology are included in the paper itself.
+  </p>
+
+  <section>
+    <h2>Summary</h2>
+    <p>
+      Behavioral bot-mitigation systems rely on the DOM <code>isTrusted</code> flag
+      to tell genuine hardware input from synthetic automation. The flag is set by
+      the browser engine and cannot be forged from page JavaScript, which makes it
+      the de-facto trust anchor of the whole behavioral-detection paradigm.
+    </p>
+    <p>
+      The paper shows that the Chrome DevTools Protocol routinely produces
+      <code>isTrusted=true</code> events at the browser-process layer, below the
+      JavaScript sandbox, and that this property is the load-bearing signal in
+      passing a leading commercial behavioral challenge. The result is a structural
+      property of the trust boundary, not a coding bug in any one product.
+    </p>
+  </section>
+
+  <section>
+    <h2>Two independent ablation studies</h2>
+    <div class="studies">
+      <div class="study">
+        <div class="tag">Study A &middot; isTrusted</div>
+        <p class="stat">0&#8202;/&#8202;10 <span class="arrow">vs</span> 4&#8202;/&#8202;10</p>
+        <p class="sub">
+          JavaScript clicks with a full Bezier and Fitts trajectory
+          (<code>isTrusted=false</code>) score 0&#8202;/&#8202;10. CDP injection with
+          no trajectory at all (<code>isTrusted=true</code>) scores 4&#8202;/&#8202;10.
+          The biomechanical layer adds no measurable benefit: the trust flag is what
+          matters.
+        </p>
+      </div>
+      <div class="study">
+        <div class="tag">Study B &middot; PluginArray</div>
+        <p class="stat">0&#8202;/&#8202;20 <span class="arrow">&#8594;</span> 20&#8202;/&#8202;20</p>
+        <p class="sub">
+          An 11-arm ablation over <code>navigator.plugins</code> isolates a
+          previously undocumented fingerprint vector: methods are invoked through
+          the WebIDL internal-slot binding, not the prototype chain. A one-line
+          corrective patch lifts the pass rate from 0&#8202;/&#8202;20 to
+          20&#8202;/&#8202;20.
+        </p>
+        <p class="p">Fisher exact, <b>p &lt; 10&#8315;&#185;&#8304;</b></p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Why it cannot be patched at the application layer</h2>
+    <p>
+      Any detection written in JavaScript is limited to signals JavaScript can
+      observe, and <code>isTrusted=true</code> from a CDP event is indistinguishable
+      from <code>isTrusted=true</code> from a hardware event at that layer. The paper
+      argues the only durable mitigation attests the physical origin of input events
+      below the browser, and sets out a realistic defense-in-depth posture.
+    </p>
+  </section>
+
+  <section>
+    <h2>What this does not contain</h2>
+    <p>
+      This is a research publication, not a tool. The browser harness, exploitation
+      code, ablation runner, datasets, and target deployment coordinates are not
+      released here and will not be shared with any third party under any
+      circumstances. The restriction exists specifically to prevent operational
+      weaponization. The statistical results are reproducible from the aggregated
+      counts in the paper's own tables alone.
+    </p>
+  </section>
+
+  <footer>
+    &copy; 2026 Fabrizio Salmi. The paper and its LaTeX source are licensed under
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+    No software is distributed in this repository.
+    <br>
+    <a href="https://fabriziosalmi.github.io/privacy.html">Privacy notice</a>
+    <span class="sep">&middot;</span>
+    <a href="https://fabriziosalmi.github.io/">fabriziosalmi.github.io</a>
+  </footer>
+
+</main>
+</body>
+</html>
