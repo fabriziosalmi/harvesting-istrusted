@@ -9,6 +9,8 @@ authors:
     alias: "fabriziosalmi"
 repository-code: "https://github.com/fabriziosalmi/harvesting-istrusted"
 url: "https://github.com/fabriziosalmi/harvesting-istrusted"
+license: "CC-BY-4.0"
+doi: "10.13140/RG.2.2.12519.89768"
 keywords:
   - "bot-mitigation"
   - "bot-mitigation-bypass"
